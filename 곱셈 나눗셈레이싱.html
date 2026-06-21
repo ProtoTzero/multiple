@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>곱셈·나눗셈 레이싱</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Jua&family=Gugi&display=swap');
+
+  :root{
+    --sky-top:#5fc6ff;
+    --sky-bot:#bdeaff;
+    --ink:#16243a;
+    --gold:#ffce3a;
+    --gold-deep:#e8a317;
+    --board:#1d2440;
+    --board-edge:#0e1226;
+    --hot:#ff5a3c;
+    --good:#27d07b;
+    --panel:#ffffff;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:#0b1020;font-family:'Jua',sans-serif;}
+
+  #wrap{
+    position:relative;
+    width:100vw;height:100dvh;
+    margin:0 auto;
+    max-width:520px;
+    background:#000;
+    overflow:hidden;
+    touch-action:none;
+    user-select:none;
+  }
+  canvas{display:block;width:100%;height:100%;}
+
+  /* ---------- 전광판 (Scoreboard) ---------- */
+  #board{
+    position:absolute;top:12px;left:50%;transform:translateX(-50%);
+    z-index:6;
+    background:linear-gradient(180deg,#222b52,#0c1124);
+    border:4px solid var(--gold);
+    border-radius:20px;
+    padding:12px 30px 16px;
+    box-shadow:0 10px 0 #00000055, 0 0 26px #ffce3a66, inset 0 2px 0 #ffffff22;
+    text-align:center;min-width:250px;
+    animation:boardGlow 1.6s ease-in-out infinite;
+  }
+  @keyframes boardGlow{
+    0%,100%{box-shadow:0 10px 0 #00000055, 0 0 22px #ffce3a55, inset 0 2px 0 #ffffff22;}
+    50%    {box-shadow:0 10px 0 #00000055, 0 0 38px #ffce3aaa, inset 0 2px 0 #ffffff22;}
+  }
+  #board .label{
+    font-family:'Jua';font-size:13px;letter-spacing:3px;color:#ffd86b;
+    margin-bottom:3px;
+  }
+  #problem{
+    font-family:'Gugi';font-size:52px;line-height:1;color:#fff;
+    text-shadow:0 0 16px #ffce3aaa, 0 4px 0 #00000088;
+    letter-spacing:1px;white-space:nowrap;
+  }
+  #problem .q{color:#ff7aa8;}
+  #boardHint{font-family:'Jua';font-size:12px;color:#9fe6ff;margin-top:4px;letter-spacing:1px;}
+
+  /* ---------- 상단 HUD ---------- */
+  #hud{
+    position:absolute;top:160px;left:0;right:0;z-index:5;
+    display:flex;justify-content:space-between;padding:0 16px;
+    pointer-events:none;
+  }
+  .hud-pill{
+    background:#ffffffdd;border:3px solid #ffffff;border-radius:14px;
+    padding:6px 12px;box-shadow:0 4px 0 #00000033;color:var(--ink);
+    font-size:15px;line-height:1.1;text-align:center;
+  }
+  .hud-pill small{display:block;font-size:9px;color:#7a869d;letter-spacing:1px;}
+  #lives{font-size:18px;letter-spacing:1px;}
+  #scoreVal{font-family:'Gugi';font-size:20px;color:#e8632a;}
+  #comboTag{color:var(--good);font-size:12px;min-height:12px;}
+
+  /* ---------- 조작 버튼 ---------- */
+  #controls{
+    position:absolute;bottom:0;left:0;right:0;z-index:6;
+    display:flex;justify-content:space-between;
+    padding:0 18px 26px;pointer-events:none;
+  }
+  .pad{
+    pointer-events:auto;
+    width:96px;height:96px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffffff,#dfe7f5);
+    border:5px solid #ffffff;
+    box-shadow:0 8px 0 #00000044, inset 0 -6px 0 #00000018;
+    display:flex;align-items:center;justify-content:center;
+    color:#2b3a63;font-size:46px;
+    transition:transform .05s, box-shadow .05s;
+    opacity:.92;
+  }
+  .pad:active{transform:translateY(5px);box-shadow:0 3px 0 #00000044;}
+
+  /* ---------- 오버레이 화면 ---------- */
+  .screen{
+    position:absolute;inset:0;z-index:20;
+    background:linear-gradient(180deg,#16224aee,#0a1330f2);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;gap:12px;overflow-y:auto;
+  }
+  .screen.hide{display:none;}
+  .title{
+    font-family:'Gugi';font-size:46px;line-height:1.05;color:#fff;
+    text-shadow:0 0 18px #5fc6ff99, 0 5px 0 #00000055;
+  }
+  .title .red{color:var(--hot);}
+  .sub{color:#bcd0ff;font-size:16px;max-width:330px;line-height:1.6;}
+  .howto{
+    background:#ffffff14;border:2px solid #ffffff2a;border-radius:16px;
+    padding:16px 20px;color:#dfe9ff;font-size:14px;line-height:1.8;max-width:340px;text-align:left;
+  }
+  .howto b{color:var(--gold);}
+  .seg-label{font-family:'Jua';font-size:13px;color:#9fb4e8;letter-spacing:3px;margin-bottom:-4px;}
+  .seg{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .segbtn{
+    font-family:'Jua';font-size:16px;color:#cfe0ff;
+    background:#ffffff12;border:2px solid #ffffff33;border-radius:14px;
+    padding:10px 16px;cursor:pointer;transition:transform .1s,background .12s,color .12s;
+  }
+  .segbtn.active{
+    color:#16243a;background:linear-gradient(180deg,#7fe0ff,#34b6ff);
+    border-color:#ffffff;box-shadow:0 4px 0 #1f7fb8;
+  }
+  .btnrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+  .btn.ghost{
+    background:#ffffff18;color:#dfe9ff;border:2px solid #ffffff33;
+    box-shadow:0 6px 0 #00000044;font-size:20px;padding:14px 30px;
+  }
+  .btn.ghost:active{box-shadow:0 2px 0 #00000044;}
+  .btn{
+    font-family:'Gugi';font-size:24px;color:#3a2400;
+    background:linear-gradient(180deg,var(--gold),var(--gold-deep));
+    border:none;border-radius:50px;padding:16px 46px;cursor:pointer;
+    box-shadow:0 7px 0 #9c6a05, 0 10px 18px #0008;
+    transition:transform .06s, box-shadow .06s;
+  }
+  .btn:active{transform:translateY(5px);box-shadow:0 2px 0 #9c6a05;}
+  #finalScore{font-family:'Gugi';font-size:60px;color:var(--gold);text-shadow:0 4px 0 #00000055;}
+  #bestLine{color:#9fb4e8;font-size:14px;}
+  #totalDist{
+    margin-top:2px;font-family:'Jua';font-size:15px;color:#bcd0ff;
+    background:#ffffff12;border:2px solid #ffffff22;border-radius:12px;padding:8px 18px;
+  }
+  #totalDist b{font-family:'Gugi';color:var(--gold);font-size:18px;}
+  .muteBtn{
+    position:absolute;top:14px;right:12px;z-index:8;pointer-events:auto;
+    width:40px;height:40px;border-radius:12px;border:3px solid #ffffff;
+    background:#ffffffcc;font-size:18px;color:#2b3a63;box-shadow:0 4px 0 #00000033;cursor:pointer;
+  }
+
+  @media (max-width:380px){
+    .pad{width:84px;height:84px;font-size:40px;}
+    #problem{font-size:32px;}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <!-- 전광판 -->
+  <div id="board">
+    <div class="label">문 제</div>
+    <div id="problem">— ÷ — = <span class="q">?</span></div>
+    <div id="boardHint">정답 번호의 출구로 통과!</div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-pill"><small>거리</small><span id="scoreVal">0 km</span></div>
+    <div class="hud-pill"><small>생명</small><div id="lives">❤❤❤</div></div>
+  </div>
+  <div id="comboWrap" style="position:absolute;top:214px;left:0;right:0;text-align:center;z-index:5;pointer-events:none;">
+    <span id="comboTag"></span>
+  </div>
+
+  <button class="muteBtn" id="muteBtn">🔊</button>
+
+  <!-- 조작 -->
+  <div id="controls">
+    <div class="pad" id="leftPad">◀</div>
+    <div class="pad" id="rightPad">▶</div>
+  </div>
+
+  <!-- 시작 화면 -->
+  <div class="screen" id="startScreen">
+    <div class="title">곱셈·나눗셈<br><span class="red">레이싱</span></div>
+
+    <div class="seg-label">연 산</div>
+    <div class="seg" id="opSeg">
+      <button class="segbtn active" data-op="mul">곱셈</button>
+      <button class="segbtn" data-op="div">나눗셈</button>
+    </div>
+
+    <div class="seg-label">난 이 도</div>
+    <div class="seg" id="diffSeg">
+      <button class="segbtn active" data-diff="beginner">초급</button>
+      <button class="segbtn" data-diff="advanced">고급</button>
+      <button class="segbtn" data-diff="racer">레이싱 선수</button>
+    </div>
+
+    <div class="howto">
+      🏁 전광판 문제를 풀고, 정답 번호가 적힌 <b>출구</b>로 통과!<br>
+      🚧 <b>공사중 표지판</b>에 부딪히면 생명이 줄어요<br>
+      🕹️ <b>◀ ▶</b> 버튼이나 방향키로 좌·우만 이동
+    </div>
+
+    <button class="btn" id="startBtn">출발!</button>
+    <div id="totalDist">지금까지 달린 거리 <b>0</b> km</div>
+  </div>
+
+  <!-- 종료 화면 -->
+  <div class="screen hide" id="overScreen">
+    <div class="title">경기 종료</div>
+    <div class="seg-label">이번에 달린 거리</div>
+    <div id="finalScore">0</div>
+    <div id="bestLine">최고 점수 0</div>
+    <div class="btnrow">
+      <button class="btn" id="retryBtn">다시 달리기</button>
+      <button class="btn ghost" id="menuBtn">메뉴</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  const wrap = document.getElementById('wrap');
+
+  let W=0, H=0, dpr=1;
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio||1, 2.5);
+    W = wrap.clientWidth; H = wrap.clientHeight;
+    cv.width = Math.floor(W*dpr); cv.height = Math.floor(H*dpr);
+    cv.style.width=W+'px'; cv.style.height=H+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- 원근(도로) 계산 ---------- */
+  function layout(){
+    return {
+      horizon: H*0.34,
+      bottom : H,
+      topHalf: W*0.12,
+      botHalf: W*0.50,
+      cx     : W/2,
+      carY   : H*0.80
+    };
+  }
+  // pos: 0(지평선 멀리) → 1(자동차 위치)
+  function screenY(pos, L){ return L.horizon + (L.bottom - L.horizon)*Math.pow(pos,1.7); }
+  function widthFrac(sy, L){ return (sy - L.horizon)/(L.bottom - L.horizon); }
+  function roadHalf(sy, L){ const f=widthFrac(sy,L); return L.topHalf + (L.botHalf-L.topHalf)*f; }
+  function objScale(sy, L){ const f=widthFrac(sy,L); return 0.22 + 0.85*f; }
+
+  const LANES = [-0.6, 0, 0.6];
+
+  /* ---------- 게임 상태 ---------- */
+  const game = {
+    state:'start', score:0, runDist:0, lives:3, combo:0, lastCorrectLane:-1,
+    speed:0.26, baseSpeed:0.26,
+    player:{x:0, vx:0},        // x: -0.78 ~ 0.78 (도로 반폭 기준 비율)
+    scroll:0,
+    entities:[],               // gateset / cone
+    problem:null,
+    floats:[],                 // 화면에 뜨는 피드백 글자
+    spawnGap:0, coneCooldown:2,
+    best: +(localStorage.getItem('divracer_best')||0)
+  };
+
+  /* ---------- 난이도 / 연산 설정 ---------- */
+  const DIFF = {
+    beginner:{ name:'초급',        km:1, base:0.26, ramp:0.0003, cap:0.12, slow:0.62, coneChance:0.5,  coneCool:2, coneMax:1 },
+    advanced:{ name:'고급',        km:2, base:0.38, ramp:0.0005, cap:0.20, slow:0.70, coneChance:0.55, coneCool:2, coneMax:1 },
+    racer:   { name:'레이싱 선수', km:3, base:0.46, ramp:0.0006, cap:0.26, slow:0.72, coneChance:0.95, coneCool:1, coneMax:2 }
+  };
+  let opMode='mul', diffKey='beginner', D=DIFF.beginner;
+  const rint=(n)=>Math.floor(Math.random()*n);
+  const pick=(a)=>a[rint(a.length)];
+
+  /* ---------- 문제 생성 ---------- */
+  function newProblem(){
+    return opMode==='div' ? newDivProblem() : newMulProblem();
+  }
+  function newDivProblem(){
+    // 두 자리수 ÷ 한 자리수 (나누어떨어짐)
+    let divisor, quotient, dividend;
+    do{
+      divisor  = 2 + rint(8);   // 2~9
+      quotient = 2 + rint(8);   // 2~9
+      dividend = divisor*quotient;
+    }while(dividend < 10 || dividend > 99);
+    return {text: dividend+' ÷ '+divisor, answer:quotient};
+  }
+  function newMulProblem(){
+    // 결과는 항상 두 자리(≤99)
+    const r = Math.random();
+    if(r < 0.5){
+      // 곱셈구구 6~9단 (큰 수를 앞에)
+      const a = 6 + rint(4);    // 6~9
+      const b = 2 + rint(8);    // 2~9
+      return {text: Math.max(a,b)+' × '+Math.min(a,b), answer:a*b};
+    }else if(r < 0.7){
+      // 두 자리수 × 2  (10~49 → 20~98)
+      const t = 10 + rint(40);
+      return {text: t+' × 2', answer:t*2};
+    }else if(r < 0.85){
+      // 두 자리수 × 3  (10~33 → 30~99)
+      const t = 10 + rint(24);
+      return {text: t+' × 3', answer:t*3};
+    }else{
+      // × 10 (결과 두 자리 유지 → 한 자리 × 10, 큰 수를 앞에)
+      const n = 2 + rint(8);    // 2~9 → 20~90
+      return {text: '10 × '+n, answer:n*10};
+    }
+  }
+
+  function makeDecoys(answer){
+    // 정답 주변의 그럴듯한 오답 2개 생성
+    const set=new Set([answer]); let guard=0;
+    while(set.size<3 && guard++<200){
+      let d, a=Math.abs(answer);
+      if(a<10)      d = answer + pick([-3,-2,-1,1,2,3]);
+      else if(a<40) d = answer + pick([-9,-6,-4,-3,-2,-1,1,2,3,4,6,9]);
+      else          d = answer + pick([-12,-9,-6,-3,-2,2,3,6,9,12]);
+      if(d>0 && d!==answer) set.add(d);
+    }
+    let k=1; while(set.size<3){ if(answer+k>0) set.add(answer+k); k++; }
+    return [...set];
+  }
+  function buildGateSet(prob){
+    const arr=makeDecoys(prob.answer);
+    const decoys=arr.filter(v=>v!==prob.answer);     // 오답 2개
+    // 정답 차선: 직전과 다른 차선으로 (왼·중·오 골고루)
+    let lane=rint(3);
+    if(lane===game.lastCorrectLane) lane=(lane+1+rint(2))%3;
+    game.lastCorrectLane=lane;
+    const nums=[]; let di=0;
+    for(let i=0;i<3;i++) nums[i] = (i===lane) ? prob.answer : decoys[di++];
+    return {
+      kind:'gateset', pos:0, evaluated:false,
+      gates: LANES.map((laneX,i)=>({lane:laneX, num:nums[i], correct: i===lane}))
+    };
+  }
+
+  function spawnCone(){
+    const lane = LANES[Math.floor(Math.random()*3)];
+    game.entities.push({kind:'cone', pos:0, lane, hit:false});
+  }
+
+  function addFloat(text,color){
+    game.floats.push({text,color,life:1.0});
+  }
+
+  function startGame(){
+    D = DIFF[diffKey] || DIFF.beginner;
+    game.state='play'; game.score = +(localStorage.getItem('divracer_total')||0); game.runDist=0;
+    game.lives=3; game.combo=0; game.lastCorrectLane=-1;
+    game.baseSpeed=D.base; game.speed=D.base; game.player.x=0; game.player.vx=0;
+    game.entities=[]; game.floats=[]; game.scroll=0; game.spawnGap=0; game.coneCooldown=2;
+    game.problem = newProblem();
+    const fg=buildGateSet(game.problem); fg.pos=-0.5; game.entities.push(fg);
+    updateBoard(); updateHud();
+    ensureAudio(); startEngine();
+    document.getElementById('startScreen').classList.add('hide');
+    document.getElementById('overScreen').classList.add('hide');
+  }
+
+  function refreshTotalDist(){
+    const total = +(localStorage.getItem('divracer_total')||0);
+    const el = document.getElementById('totalDist');
+    if(el) el.innerHTML = '지금까지 달린 거리 <b>'+total+'</b> km';
+  }
+
+  function gameOver(){
+    game.state='over';
+    const best0 = +(localStorage.getItem('divracer_best')||0);
+    if(game.runDist>best0){ localStorage.setItem('divracer_best',game.runDist); }
+    const best = Math.max(best0, game.runDist);
+    refreshTotalDist();
+    document.getElementById('finalScore').textContent = game.runDist + ' km';
+    document.getElementById('bestLine').textContent = '최고 기록 '+best+' km · 누적 '+game.score+' km';
+    document.getElementById('overScreen').classList.remove('hide');
+    stopEngine();
+    beep(160,0.18,'sawtooth');
+  }
+
+  /* ---------- HUD ---------- */
+  function updateBoard(){
+    document.getElementById('problem').innerHTML =
+      game.problem.text + ' = <span class="q">?</span>';
+    document.querySelector('#board .label').textContent =
+      (opMode==='div'?'나눗셈':'곱셈') + ' · ' + (D?D.name:'초급');
+  }
+  function updateHud(){
+    document.getElementById('scoreVal').textContent = game.score + ' km';
+    document.getElementById('lives').textContent = '❤'.repeat(Math.max(0,game.lives)) + '·'.repeat(Math.max(0,3-game.lives));
+    const c=document.getElementById('comboTag');
+    c.textContent = game.combo>=2 ? ('🔥 '+game.combo+' 콤보!') : '';
+  }
+
+  /* ---------- 입력 ---------- */
+  const input={left:false,right:false};
+  function bindPad(el,key){
+    const on=e=>{e.preventDefault();input[key]=true;};
+    const off=e=>{e.preventDefault();input[key]=false;};
+    el.addEventListener('touchstart',on,{passive:false});
+    el.addEventListener('touchend',off,{passive:false});
+    el.addEventListener('touchcancel',off,{passive:false});
+    el.addEventListener('mousedown',on);
+    window.addEventListener('mouseup',off);
+    el.addEventListener('mouseleave',off);
+  }
+  bindPad(document.getElementById('leftPad'),'left');
+  bindPad(document.getElementById('rightPad'),'right');
+  window.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft'||e.key==='a')input.left=true;
+    if(e.key==='ArrowRight'||e.key==='d')input.right=true;
+    if((e.key===' '||e.key==='Enter')&&game.state!=='play'){
+      e.preventDefault();
+      if(game.state==='start')startGame(); else startGame();
+    }
+  });
+  window.addEventListener('keyup',e=>{
+    if(e.key==='ArrowLeft'||e.key==='a')input.left=false;
+    if(e.key==='ArrowRight'||e.key==='d')input.right=false;
+  });
+  document.getElementById('startBtn').onclick=startGame;
+  document.getElementById('retryBtn').onclick=startGame;
+
+  // 연산 / 난이도 선택
+  function setActive(sel,btn){
+    document.querySelectorAll(sel+' .segbtn').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  document.querySelectorAll('#opSeg .segbtn').forEach(b=>{
+    b.onclick=()=>{ opMode=b.dataset.op; setActive('#opSeg',b); };
+  });
+  document.querySelectorAll('#diffSeg .segbtn').forEach(b=>{
+    b.onclick=()=>{ diffKey=b.dataset.diff; setActive('#diffSeg',b); };
+  });
+  document.getElementById('menuBtn').onclick=()=>{
+    game.state='start';
+    document.getElementById('overScreen').classList.add('hide');
+    document.getElementById('startScreen').classList.remove('hide');
+  };
+
+  /* ---------- 사운드 (WebAudio) ---------- */
+  let actx=null, muted=false, engine=null;
+  function ensureAudio(){
+    try{
+      actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+      if(actx.state==='suspended') actx.resume();
+    }catch(e){}
+    return actx;
+  }
+  function beep(freq,dur,type){
+    if(muted || !ensureAudio()) return;
+    try{
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type=type||'square'; o.frequency.value=freq;
+      o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.18,actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);
+      o.start(); o.stop(actx.currentTime+dur);
+    }catch(e){}
+  }
+
+  // 자동차 주행(엔진) 소리: 낮은 톤 두 개 + 저역 필터로 부르릉
+  function startEngine(){
+    if(!ensureAudio() || engine) return;
+    try{
+      const filter=actx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=430;
+      const g=actx.createGain(); g.gain.value = muted?0:0.045;
+      const o1=actx.createOscillator(); o1.type='sawtooth'; o1.frequency.value=72;
+      const o2=actx.createOscillator(); o2.type='square';   o2.frequency.value=144;
+      // 살짝 떨리는 진동(부릉부릉)
+      const lfo=actx.createOscillator(); lfo.type='sine'; lfo.frequency.value=11;
+      const lfoGain=actx.createGain(); lfoGain.gain.value=6;
+      lfo.connect(lfoGain); lfoGain.connect(o1.frequency);
+      o1.connect(filter); o2.connect(filter); filter.connect(g); g.connect(actx.destination);
+      o1.start(); o2.start(); lfo.start();
+      engine={o1,o2,lfo,g};
+    }catch(e){}
+  }
+  function setEngineSpeed(spd){
+    if(!engine || !actx) return;
+    try{
+      const base = 60 + spd*150;            // 속도에 따라 엔진 음 높이 변화
+      engine.o1.frequency.setTargetAtTime(base,   actx.currentTime, 0.12);
+      engine.o2.frequency.setTargetAtTime(base*2, actx.currentTime, 0.12);
+    }catch(e){}
+  }
+  function stopEngine(){
+    if(!engine) return;
+    const e=engine; engine=null;
+    try{
+      e.g.gain.setTargetAtTime(0, actx.currentTime, 0.12);
+      setTimeout(()=>{try{e.o1.stop();e.o2.stop();e.lfo.stop();}catch(_){}}, 350);
+    }catch(_){}
+  }
+
+  document.getElementById('muteBtn').onclick=function(){
+    muted=!muted; this.textContent=muted?'🔇':'🔊';
+    if(engine){ try{ engine.g.gain.setTargetAtTime(muted?0:0.045, actx.currentTime, 0.08);}catch(e){} }
+  };
+
+  /* ---------- 업데이트 ---------- */
+  let last=performance.now();
+  function update(dt){
+    if(game.state!=='play') return;
+
+    // 속도: 난이도 기본속도 + 점수에 따른 가속
+    game.speed = D.base + Math.min(D.cap, game.score*D.ramp);
+    // 출구(숫자)가 화면에 보이는 동안엔 더 천천히 다가오게
+    let eff = game.speed;
+    for(const e of game.entities){
+      if(e.kind==='gateset' && !e.evaluated && e.pos>0.03 && e.pos<0.9){ eff = game.speed*D.slow; break; }
+    }
+    game.effSpeed = eff;
+    game.scroll += eff*dt*2.2;
+    setEngineSpeed(eff);
+
+    // 플레이어 좌우 이동 (좌우만)
+    const accel=5.2, maxv=2.0;
+    if(input.left)  game.player.vx -= accel*dt;
+    if(input.right) game.player.vx += accel*dt;
+    if(!input.left && !input.right) game.player.vx *= 0.82;
+    game.player.vx = Math.max(-maxv,Math.min(maxv,game.player.vx));
+    game.player.x += game.player.vx*dt;
+    if(game.player.x>0.78){game.player.x=0.78;game.player.vx=0;}
+    if(game.player.x<-0.78){game.player.x=-0.78;game.player.vx=0;}
+
+    // 엔티티 전진
+    for(const e of game.entities){ e.pos += eff*dt; }
+
+    // 평가 & 정리
+    const px=game.player.x;
+    for(const e of game.entities){
+      if(e.kind==='gateset' && !e.evaluated && e.pos>=0.96){
+        e.evaluated=true;
+        // 가장 가까운 차선의 게이트 선택
+        let best=e.gates[0], bd=1e9;
+        for(const g of e.gates){const d=Math.abs(px-g.lane); if(d<bd){bd=d;best=g;}}
+        if(best.correct){
+          game.combo++;
+          game.score   += D.km;               // 누적 거리(계속 쌓임)
+          game.runDist += D.km;               // 이번 경기 거리
+          localStorage.setItem('divracer_total', game.score);
+          addFloat('정답! +'+D.km+'km', '#27d07b');
+          beep(880,0.10,'square'); setTimeout(()=>beep(1245,0.12,'square'),90);
+        }else{
+          game.combo=0;
+          game.lives--;
+          addFloat('앗! 정답은 '+game.problem.answer, '#ff5a3c');
+          beep(200,0.2,'sawtooth');
+        }
+        // 다음 문제
+        game.problem=newProblem(); updateBoard();
+        // 다음 게이트 예약(아주 멀리서 등장 → 풀 시간 확보)
+        const ng=buildGateSet(game.problem); ng.pos=-0.8; game.entities.push(ng);
+        // 방해물: 숫자판과 멀찍이 떨어뜨려서(출구보다 한참 앞서) 등장, 연속 등장 방지
+        if(game.coneCooldown>0){
+          game.coneCooldown--;
+        }else if(Math.random()<D.coneChance){
+          const idx=[0,1,2];
+          for(let i=idx.length-1;i>0;i--){const j=rint(i+1);[idx[i],idx[j]]=[idx[j],idx[i]];}
+          const cnt=Math.min(D.coneMax,2); // 최대 2개 → 항상 빈 차선 1개 보장
+          for(let i=0;i<cnt;i++){
+            game.entities.push({kind:'cone',pos:-0.18,lane:LANES[idx[i]],hit:false});
+          }
+          game.coneCooldown=D.coneCool;
+        }
+        updateHud();
+      }
+      if(e.kind==='cone' && !e.hit && e.pos>=0.95){
+        if(Math.abs(px-e.lane)<0.27){
+          e.hit=true; game.combo=0; game.lives--;
+          addFloat('쿵! 공사중', '#ff9f1c');
+          beep(140,0.22,'sawtooth');
+          updateHud();
+        }
+      }
+    }
+    // pos>1.1 인 것 제거
+    game.entities = game.entities.filter(e=> e.pos<1.12 );
+
+    // 플로팅 텍스트
+    for(const f of game.floats){ f.life -= dt*0.9; }
+    game.floats = game.floats.filter(f=>f.life>0);
+
+    if(game.lives<=0) gameOver();
+  }
+
+  /* ---------- 그리기 ---------- */
+  function drawBackground(L){
+    // 하늘
+    const sky=ctx.createLinearGradient(0,0,0,L.horizon+30);
+    sky.addColorStop(0,'#5fc6ff'); sky.addColorStop(1,'#bdeaff');
+    ctx.fillStyle=sky; ctx.fillRect(0,0,W,L.horizon+30);
+
+    // 먼 빌딩 (스크롤로 살짝 흐르는 느낌)
+    const off=(game.scroll*6)% (W+200);
+    ctx.fillStyle='#7fa9d8';
+    const seed=[40,90,150,70,120,60,100,80];
+    for(let k=-1;k<=8;k++){
+      const bx = ((k*70 - off)%(W+200)+W+200)%(W+200) -50;
+      const bh = 30 + seed[(k+8)%seed.length];
+      ctx.fillRect(bx, L.horizon-bh, 46, bh);
+    }
+    // 초록 언덕
+    ctx.fillStyle='#7ad05a';
+    ctx.beginPath();
+    ctx.moveTo(0,L.horizon);
+    ctx.quadraticCurveTo(W*0.25,L.horizon-26,W*0.5,L.horizon-4);
+    ctx.quadraticCurveTo(W*0.78,L.horizon+18,W,L.horizon-10);
+    ctx.lineTo(W,L.horizon+40); ctx.lineTo(0,L.horizon+40); ctx.closePath(); ctx.fill();
+    // 잔디 바닥
+    const grass=ctx.createLinearGradient(0,L.horizon,0,H);
+    grass.addColorStop(0,'#67c44a'); grass.addColorStop(1,'#3f9e2f');
+    ctx.fillStyle=grass; ctx.fillRect(0,L.horizon,W,H-L.horizon);
+  }
+
+  function drawRoad(L){
+    // 도로 사다리꼴
+    const tL=L.cx-L.topHalf, tR=L.cx+L.topHalf;
+    const bL=L.cx-L.botHalf, bR=L.cx+L.botHalf;
+    ctx.fillStyle='#4a4f5c';
+    ctx.beginPath();
+    ctx.moveTo(tL,L.horizon); ctx.lineTo(tR,L.horizon);
+    ctx.lineTo(bR,L.bottom);  ctx.lineTo(bL,L.bottom); ctx.closePath(); ctx.fill();
+
+    // 가장자리 빨강/흰 줄무늬 + 중앙 점선 (pos 루프, 스크롤로 흐름)
+    const N=26, phase=(game.scroll*0.5)%(1/N);
+    for(let i=0;i<N;i++){
+      let pos=(i/N)+phase; if(pos<0.02||pos>1) continue;
+      const sy=screenY(pos,L), rh=roadHalf(sy,L), sc=objScale(sy,L);
+      // 중앙 차선 점선 (2개의 분리선)
+      ctx.fillStyle='#f4f6fb';
+      const dashH=Math.max(2,16*sc), dashW=Math.max(2,7*sc);
+      for(const lx of [-0.3,0.3]){
+        ctx.fillRect(L.cx+lx*rh - dashW/2, sy-dashH/2, dashW, dashH);
+      }
+      // 가장자리 (좌우 kerb) 빨강/흰 교대
+      ctx.fillStyle = (i%2===0)?'#e94b3c':'#f4f6fb';
+      const kw=Math.max(3,12*sc), kh=Math.max(3,18*sc);
+      ctx.fillRect(L.cx-rh-kw*0.5, sy-kh/2, kw, kh);
+      ctx.fillRect(L.cx+rh-kw*0.5, sy-kh/2, kw, kh);
+    }
+  }
+
+  function drawGateSet(e,L){
+    const sy=screenY(e.pos,L), rh=roadHalf(sy,L), sc=objScale(sy,L);
+    for(const g of e.gates){
+      const x=L.cx + g.lane*rh;
+      const bw=Math.max(48, 92*sc), bh=Math.max(34, 58*sc);
+      const top = sy - bh*1.7;
+      // 기둥
+      ctx.fillStyle='#cfd6e6';
+      ctx.fillRect(x-bw/2-2*sc, top, Math.max(2,5*sc), bh*1.7);
+      ctx.fillRect(x+bw/2-2*sc, top, Math.max(2,5*sc), bh*1.7);
+      // 배너 (밝은 파랑 + 흰 테두리)
+      const grad=ctx.createLinearGradient(0,top,0,top+bh);
+      grad.addColorStop(0,'#39a0ff'); grad.addColorStop(1,'#1b5fd0');
+      ctx.fillStyle=grad;
+      roundRect(x-bw/2, top, bw, bh, Math.max(6,12*sc)); ctx.fill();
+      ctx.strokeStyle='#ffffff'; ctx.lineWidth=Math.max(2,4*sc); ctx.stroke();
+      // 번호 (검은 외곽선 + 흰 글자로 멀리서도 또렷)
+      const fs=Math.max(24, 42*sc);
+      ctx.font='bold '+fs+'px Gugi, sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.lineWidth=Math.max(3,6*sc); ctx.strokeStyle='#0b1a3a';
+      ctx.strokeText(g.num, x, top+bh/2+1);
+      ctx.fillStyle='#ffffff';
+      ctx.fillText(g.num, x, top+bh/2+1);
+      // 통과 영역 화살표 (바닥)
+      ctx.fillStyle='#ffffff66';
+      ctx.beginPath();
+      ctx.moveTo(x, sy+8*sc); ctx.lineTo(x-9*sc, sy-5*sc); ctx.lineTo(x+9*sc, sy-5*sc);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  }
+
+  function drawCone(e,L){
+    // 공사중 표지판
+    const sy=screenY(e.pos,L), rh=roadHalf(sy,L), s=objScale(sy,L);
+    const x=L.cx + e.lane*rh;
+    const signW=Math.max(26, 60*s);     // 표지판 한 변(다이아몬드)
+    const postH=Math.max(16, 50*s);     // 기둥 높이
+    // 그림자
+    ctx.fillStyle='#00000033'; ctx.beginPath();
+    ctx.ellipse(x, sy+2, signW*0.5, signW*0.14, 0,0,Math.PI*2); ctx.fill();
+    // 기둥
+    ctx.fillStyle='#9aa0ab';
+    ctx.fillRect(x-Math.max(1.5,3*s), sy-postH, Math.max(3,6*s), postH);
+    // 다이아몬드 판 (노랑 + 검은 테두리)
+    const cy = sy - postH - signW*0.42;
+    ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.PI/4);
+    ctx.fillStyle='#ffc21f';
+    ctx.strokeStyle='#1b1b1b'; ctx.lineWidth=Math.max(2,4.5*s);
+    roundRect(-signW/2, -signW/2, signW, signW, Math.max(2,6*s)); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // 일하는 사람 픽토그램 (검정)
+    const u=signW*0.5;                  // 픽토그램 기준 크기
+    ctx.fillStyle='#1b1b1b';
+    // 흙더미
+    ctx.beginPath();
+    ctx.moveTo(x-u*0.55, cy+u*0.5); ctx.quadraticCurveTo(x, cy+u*0.18, x+u*0.55, cy+u*0.5);
+    ctx.closePath(); ctx.fill();
+    // 머리
+    ctx.beginPath(); ctx.arc(x-u*0.18, cy-u*0.42, u*0.16, 0, Math.PI*2); ctx.fill();
+    // 몸통
+    ctx.save(); ctx.translate(x-u*0.18, cy-u*0.05); ctx.rotate(0.18);
+    ctx.fillRect(-u*0.12, -u*0.28, u*0.24, u*0.5); ctx.restore();
+    // 삽 자루
+    ctx.strokeStyle='#1b1b1b'; ctx.lineWidth=Math.max(1.5,3.2*s); ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x-u*0.02, cy-u*0.18); ctx.lineTo(x+u*0.5, cy+u*0.34); ctx.stroke();
+    // 삽 날
+    ctx.beginPath(); ctx.moveTo(x+u*0.5, cy+u*0.34); ctx.lineTo(x+u*0.62, cy+u*0.2); ctx.lineTo(x+u*0.68, cy+u*0.46); ctx.closePath(); ctx.fill();
+    ctx.lineCap='butt';
+  }
+
+  function drawCar(x,y,scale,L,style){
+    const w=120*scale, h=150*scale;
+    ctx.save(); ctx.translate(x,y);
+    // 그림자
+    ctx.fillStyle='#00000033';
+    ctx.beginPath(); ctx.ellipse(0,h*0.46,w*0.58,h*0.12,0,0,Math.PI*2); ctx.fill();
+    // 제트 불꽃 (속도감) — 레이싱은 더 크게
+    drawFlames(w,h,scale, style==='racer'?1.3:1);
+    if(style==='racer')        carRace(w,h,scale);
+    else if(style==='advanced') carSport(w,h,scale);
+    else                        carBasic(w,h,scale);
+    ctx.restore();
+  }
+
+  function drawFlames(w,h,scale,mult){
+    const flick=(0.7+Math.random()*0.6)*mult;
+    for(const fx of [-w*0.26, w*0.26]){
+      ctx.fillStyle='#ffd23f';
+      ctx.beginPath();
+      ctx.moveTo(fx-6*scale, h*0.34); ctx.lineTo(fx+6*scale, h*0.34); ctx.lineTo(fx, h*(0.34+0.22*flick));
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#ff7a18';
+      ctx.beginPath();
+      ctx.moveTo(fx-3*scale, h*0.34); ctx.lineTo(fx+3*scale, h*0.34); ctx.lineTo(fx, h*(0.34+0.14*flick));
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // 초급 — 기본 빨간 스포츠카
+  function carBasic(w,h,scale){
+    ctx.fillStyle='#1c1f26';
+    ctx.fillRect(-w*0.52, -h*0.02, w*0.16, h*0.30);
+    ctx.fillRect( w*0.36, -h*0.02, w*0.16, h*0.30);
+    const body=ctx.createLinearGradient(0,-h*0.4,0,h*0.3);
+    body.addColorStop(0,'#ff5b4d'); body.addColorStop(1,'#d61f2b');
+    ctx.fillStyle=body;
+    roundRect(-w*0.42,-h*0.42,w*0.84,h*0.74,18*scale); ctx.fill();
+    ctx.fillStyle='#b3141f';
+    ctx.fillRect(-w*0.5,-h*0.46,w,h*0.07);
+    ctx.fillStyle='#7d0d16';
+    ctx.fillRect(-w*0.5,-h*0.5,w*0.07,h*0.08);
+    ctx.fillRect(w*0.43,-h*0.5,w*0.07,h*0.08);
+    ctx.fillStyle='#2a3b66';
+    roundRect(-w*0.3,-h*0.34,w*0.6,h*0.30,10*scale); ctx.fill();
+    ctx.fillStyle='#3f5da3';
+    roundRect(-w*0.24,-h*0.30,w*0.48,h*0.12,6*scale); ctx.fill();
+    ctx.fillStyle='#ff2a2a';
+    roundRect(-w*0.4,h*0.02,w*0.16,h*0.12,4*scale); ctx.fill();
+    roundRect(w*0.24,h*0.02,w*0.16,h*0.12,4*scale); ctx.fill();
+    ctx.fillStyle='#f6e27a';
+    ctx.fillRect(-w*0.12,h*0.14,w*0.24,h*0.08);
+  }
+
+  // 고급 — 더 멋진 메탈릭 블루 스포츠카 (레이싱 스트라이프 + 듀얼 윙)
+  function carSport(w,h,scale){
+    // 뒷바퀴 + 알로이 림
+    ctx.fillStyle='#15171c';
+    roundRect(-w*0.54,-h*0.02,w*0.17,h*0.32,4*scale); ctx.fill();
+    roundRect( w*0.37,-h*0.02,w*0.17,h*0.32,4*scale); ctx.fill();
+    ctx.fillStyle='#b9c1d2';
+    ctx.fillRect(-w*0.50,h*0.07,w*0.09,h*0.05);
+    ctx.fillRect( w*0.41,h*0.07,w*0.09,h*0.05);
+    // 듀얼 스포일러 (스트럿 + 윙)
+    ctx.fillStyle='#0f2a66';
+    ctx.fillRect(-w*0.34,-h*0.52,w*0.05,h*0.12);
+    ctx.fillRect( w*0.29,-h*0.52,w*0.05,h*0.12);
+    ctx.fillStyle='#143a8c';
+    roundRect(-w*0.54,-h*0.56,w*1.08,h*0.08,4*scale); ctx.fill();
+    // 차체 (메탈릭 블루)
+    const body=ctx.createLinearGradient(0,-h*0.42,0,h*0.32);
+    body.addColorStop(0,'#6aa6ff'); body.addColorStop(0.5,'#2f6fe0'); body.addColorStop(1,'#163f9e');
+    ctx.fillStyle=body;
+    roundRect(-w*0.44,-h*0.42,w*0.88,h*0.74,18*scale); ctx.fill();
+    // 화이트 레이싱 스트라이프
+    ctx.fillStyle='#ffffffd0';
+    ctx.fillRect(-w*0.105,-h*0.42,w*0.07,h*0.74);
+    ctx.fillRect( w*0.035,-h*0.42,w*0.07,h*0.74);
+    // 유리(틴티드)
+    ctx.fillStyle='#0f1c3c';
+    roundRect(-w*0.31,-h*0.34,w*0.62,h*0.30,10*scale); ctx.fill();
+    ctx.fillStyle='#3463c4';
+    roundRect(-w*0.25,-h*0.30,w*0.50,h*0.10,6*scale); ctx.fill();
+    // 후미등 라이트바
+    ctx.fillStyle='#ff2a2a';
+    roundRect(-w*0.42,h*0.03,w*0.84,h*0.10,5*scale); ctx.fill();
+    ctx.fillStyle='#143a8c';
+    ctx.fillRect(-w*0.045,h*0.03,w*0.09,h*0.10);
+    // 번호판
+    ctx.fillStyle='#f6e27a';
+    ctx.fillRect(-w*0.10,h*0.16,w*0.20,h*0.07);
+  }
+
+  // 레이싱 선수 — 본격 레이싱 카 (대형 리어윙 + 와이드 슬릭 + 디퓨저 + 번호)
+  function carRace(w,h,scale){
+    // 와이드 슬릭 타이어
+    ctx.fillStyle='#141519';
+    roundRect(-w*0.62,-h*0.08,w*0.21,h*0.40,4*scale); ctx.fill();
+    roundRect( w*0.41,-h*0.08,w*0.21,h*0.40,4*scale); ctx.fill();
+    ctx.fillStyle='#33373f';
+    ctx.fillRect(-w*0.58,h*0.05,w*0.13,h*0.05);
+    ctx.fillRect( w*0.45,h*0.05,w*0.13,h*0.05);
+    // 디퓨저 (바닥 검정 + 세로 핀)
+    ctx.fillStyle='#0f1115';
+    roundRect(-w*0.36,h*0.17,w*0.72,h*0.13,4*scale); ctx.fill();
+    ctx.strokeStyle='#3a3f49'; ctx.lineWidth=Math.max(1,2*scale);
+    for(let i=-2;i<=2;i++){const fx=i*w*0.11; ctx.beginPath(); ctx.moveTo(fx,h*0.18); ctx.lineTo(fx,h*0.29); ctx.stroke();}
+    // 로우 와이드 바디 (화이트)
+    const body=ctx.createLinearGradient(0,-h*0.4,0,h*0.26);
+    body.addColorStop(0,'#f5f7fb'); body.addColorStop(1,'#d6dce7');
+    ctx.fillStyle=body;
+    roundRect(-w*0.42,-h*0.40,w*0.84,h*0.66,12*scale); ctx.fill();
+    // 빨강 센터 리버리
+    ctx.fillStyle='#e6322f';
+    ctx.fillRect(-w*0.13,-h*0.40,w*0.26,h*0.66);
+    // 에어박스/엔진커버
+    ctx.fillStyle='#1b2740';
+    roundRect(-w*0.11,-h*0.37,w*0.22,h*0.24,6*scale); ctx.fill();
+    // 레이싱 번호 (흰 원 + 7)
+    ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(0,-h*0.01,w*0.12,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1b1b1b'; ctx.font='bold '+(24*scale)+'px Gugi, sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('7',0,-h*0.01);
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    // 후미등(얇은 빨강 바)
+    ctx.fillStyle='#ff3b3b';
+    ctx.fillRect(-w*0.36,h*0.09,w*0.16,h*0.05);
+    ctx.fillRect( w*0.20,h*0.09,w*0.16,h*0.05);
+    // 대형 리어윙 (스트럿 2 + 윙 + 끝판)
+    ctx.fillStyle='#222629';
+    ctx.fillRect(-w*0.22,-h*0.62,w*0.06,h*0.24);
+    ctx.fillRect( w*0.16,-h*0.62,w*0.06,h*0.24);
+    ctx.fillStyle='#1b1b1b';
+    roundRect(-w*0.58,-h*0.70,w*1.16,h*0.10,4*scale); ctx.fill();
+    ctx.fillStyle='#e6322f';
+    ctx.fillRect(-w*0.58,-h*0.71,w*0.055,h*0.13);
+    ctx.fillRect( w*0.525,-h*0.71,w*0.055,h*0.13);
+  }
+
+  function roundRect(x,y,w,h,r){
+    r=Math.min(r,w/2,h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function draw(){
+    const L=layout();
+    ctx.clearRect(0,0,W,H);
+    drawBackground(L);
+    drawRoad(L);
+
+    // 엔티티: 먼 것부터 그려서 가까운 게 위에 오도록
+    const ents=[...game.entities].sort((a,b)=>a.pos-b.pos);
+    for(const e of ents){
+      if(e.pos<=0) continue;
+      if(e.kind==='gateset') drawGateSet(e,L);
+      else if(e.kind==='cone') drawCone(e,L);
+    }
+
+    // 플레이어 차
+    if(game.state==='play' || game.state==='over'){
+      const rhCar=roadHalf(L.carY,L);
+      const cx=L.cx + game.player.x*rhCar;
+      drawCar(cx, L.carY, 0.92, L, diffKey);
+    }
+
+    // 플로팅 텍스트
+    ctx.textAlign='center';
+    for(const f of game.floats){
+      ctx.globalAlpha=Math.max(0,Math.min(1,f.life));
+      ctx.font='bold 30px Gugi, sans-serif';
+      ctx.lineWidth=5; ctx.strokeStyle='#00000088';
+      const yy=H*0.5 - (1-f.life)*60;
+      ctx.strokeText(f.text, W/2, yy);
+      ctx.fillStyle=f.color;
+      ctx.fillText(f.text, W/2, yy);
+    }
+    ctx.globalAlpha=1; ctx.textAlign='left';
+  }
+
+  /* ---------- 메인 루프 ---------- */
+  function loop(now){
+    let dt=(now-last)/1000; last=now;
+    if(dt>0.05) dt=0.05;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  refreshTotalDist();
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
